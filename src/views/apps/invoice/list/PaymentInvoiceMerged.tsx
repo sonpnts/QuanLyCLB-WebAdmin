@@ -188,6 +188,14 @@ const PaymentInvoiceMerged = () => {
         </Box>
 
         <Box className='flex gap-2 flex-wrap'>
+          <Button
+            variant='outlined'
+            color='error'
+            startIcon={<i className='ri-file-reduce-line' />}
+            onClick={() => router.push('/apps/invoice/cancel-requests')}
+          >
+            Hủy biên lai
+          </Button>
           {isAdmin && (
             <Button variant='outlined' color='warning' onClick={() => router.push('/apps/invoice/add?mode=replacement')}>
               Tạo hóa đơn thay

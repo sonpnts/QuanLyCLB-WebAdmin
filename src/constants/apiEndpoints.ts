@@ -189,6 +189,14 @@ export const API_ENDPOINTS = {
     summaryAdmin: '/payments/summary/admin',
     unpaid: '/payments/unpaid'
   },
+  invoiceCancellations: {
+    root: '/invoice-cancellations',
+    byId: (id: string) => `/invoice-cancellations/${id}`,
+    byReceipt: (receiptNumber: string) => `/invoice-cancellations/by-receipt/${encodeURIComponent(receiptNumber)}`,
+    cancel: (id: string) => `/invoice-cancellations/${id}/cancel`,
+    approve: (id: string) => `/invoice-cancellations/${id}/approve`,
+    reject: (id: string) => `/invoice-cancellations/${id}/reject`
+  },
   payroll: {
     root: '/Payroll',
     byId: (payrollId: string) => `/Payroll/details/${payrollId}`,

@@ -158,6 +158,11 @@ const _fullMenuData = (): VerticalMenuDataType[] => [
         href: '/apps/invoice/list'
       },
       {
+        label: 'Hủy biên lai',
+        icon: 'ri-file-reduce-line',
+        href: '/apps/invoice/cancel-requests'
+      },
+      {
         label: 'Thống kê tài chính',
         icon: 'ri-bar-chart-grouped-line',
         href: '/apps/finance/summary'

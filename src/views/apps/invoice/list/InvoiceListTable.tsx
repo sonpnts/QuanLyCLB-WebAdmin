@@ -33,6 +33,7 @@ import { paymentMethodLabels, paymentTypeLabels } from '@/types/apps/paymentType
 import { formatDateTimeVN } from '@/utils/dateTime'
 import { exportToExcel, formatVnCurrency, formatVnDate } from '@/utils/exportToExcel'
 import ReceiptPreviewDialog from '@/views/apps/invoice/preview/ReceiptPreviewDialog'
+import RequestCancelInvoiceDialog from '@/views/apps/invoice/shared/RequestCancelInvoiceDialog'
 
 import tableStyles from '@core/styles/table.module.css'
 
@@ -124,8 +125,7 @@ const InvoiceListTable = ({
   onDateToChange,
   selectedClassId,
   onClassIdChange,
-  classOptions,
-  isAdmin
+  classOptions
 }: Props) => {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
@@ -134,6 +134,7 @@ const InvoiceListTable = ({
   const [proofImageOpen, setProofImageOpen] = useState(false)
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false)
   const [selectedReceiptNumber, setSelectedReceiptNumber] = useState<string | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<ReceiptListItemType | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
 
   const preset30 = useMemo(() => buildRange(30), [])
@@ -266,6 +267,23 @@ const InvoiceListTable = ({
         </Button>
       </Tooltip>
     ) : null
+
+  const renderCancelButton = (row: ReceiptListItemType) => (
+    <Tooltip title='Yêu cầu hủy biên lai'>
+      <Button
+        size='small'
+        variant='outlined'
+        color='error'
+        startIcon={<i className='ri-file-reduce-line' />}
+        onClick={event => {
+          event.stopPropagation()
+          setCancelTarget(row)
+        }}
+      >
+        Yêu cầu hủy
+      </Button>
+    </Tooltip>
+  )
 
   /* ---------- Bộ lọc ---------- */
 
@@ -423,11 +441,10 @@ const InvoiceListTable = ({
               </td>
 
               <td>
-                {renderProofButton(row) ?? (
-                  <Typography variant='body2' color='text.disabled'>
-                    -
-                  </Typography>
-                )}
+                <div className='flex items-center gap-1.5 flex-wrap'>
+                  {renderProofButton(row)}
+                  {renderCancelButton(row)}
+                </div>
               </td>
             </tr>
           ))
@@ -489,7 +506,10 @@ const InvoiceListTable = ({
                   {renderMethodChip(row)}
                   {renderCollector(row)}
                 </div>
-                {renderProofButton(row)}
+                <div className='flex items-center gap-1.5 flex-wrap'>
+                  {renderProofButton(row)}
+                  {renderCancelButton(row)}
+                </div>
               </div>
 
               {/* Dòng 4: số biên lai + ngày thu */}
@@ -677,6 +697,14 @@ const InvoiceListTable = ({
           setReceiptPreviewOpen(false)
           setSelectedReceiptNumber(null)
         }}
+      />
+
+      <RequestCancelInvoiceDialog
+        open={Boolean(cancelTarget)}
+        receiptNumber={cancelTarget?.receiptNumber ?? null}
+        studentName={cancelTarget?.studentName ?? null}
+        amount={cancelTarget?.totalAmount ?? null}
+        onClose={() => setCancelTarget(null)}
       />
     </>
   )

@@ -73,6 +73,8 @@ export type ReceiptZnsStatusType = {
   status: number
   errorMessage?: string | null
   canRetry: boolean
+  hasTuition?: boolean
+  hasZaloUserId?: boolean
   monthlyStatuses: MonthlyReceiptZnsStatus[]
 }
 

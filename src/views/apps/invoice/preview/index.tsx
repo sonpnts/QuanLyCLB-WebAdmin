@@ -13,6 +13,7 @@ import { API_ENDPOINTS } from '@/constants/apiEndpoints'
 
 import PreviewActions from './PreviewActions'
 import PreviewCard from './PreviewCard'
+import { shouldStopReceiptZnsPolling } from '../shared/ReceiptZnsStatusSection'
 
 type Props = {
   id: string
@@ -30,7 +31,7 @@ const Preview = ({ id }: Props) => {
 
     try {
       let latestStatus: ReceiptZnsStatusType | null = null
-      const totalAttempts = retryIfMissing ? 10 : 1
+      const totalAttempts = retryIfMissing ? 4 : 1
 
       for (let attempt = 0; attempt < totalAttempts; attempt++) {
         const response = await apiClient.get<any>(API_ENDPOINTS.payments.receiptZnsStatus(currentReceiptNumber))
@@ -39,7 +40,7 @@ const Preview = ({ id }: Props) => {
           latestStatus = response.data.data as ReceiptZnsStatusType
           setZnsStatus(latestStatus)
 
-          if (latestStatus.isSent || !retryIfMissing) {
+          if (shouldStopReceiptZnsPolling(latestStatus) || !retryIfMissing) {
             return
           }
         } else {
@@ -48,7 +49,7 @@ const Preview = ({ id }: Props) => {
         }
 
         if (retryIfMissing && attempt < totalAttempts - 1) {
-          await new Promise(resolve => window.setTimeout(resolve, 1500))
+          await new Promise(resolve => window.setTimeout(resolve, 1200))
         }
       }
 
@@ -132,6 +133,7 @@ const Preview = ({ id }: Props) => {
       <Grid size={{ xs: 12, md: 3 }} className='preview-layout__actions'>
         <PreviewActions
           receiptNumber={id}
+          items={items}
           znsStatus={znsStatus}
           znsLoading={znsLoading}
           znsRetrying={znsRetrying}

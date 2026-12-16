@@ -97,7 +97,8 @@ const MODULE_META: Record<string, { icon: string; color: 'primary' | 'success' |
   CashHandover: { icon: 'ri-hand-coin-line', color: 'success' },
   LeaveRequest: { icon: 'ri-calendar-event-line', color: 'secondary' },
   TuitionDiscount: { icon: 'ri-money-dollar-circle-line', color: 'warning' },
-  AttendanceAdjustment: { icon: 'ri-time-line', color: 'error' }
+  AttendanceAdjustment: { icon: 'ri-time-line', color: 'error' },
+  InvoiceCancellation: { icon: 'ri-file-reduce-line', color: 'error' }
 }
 
 const PendingRequests = ({ items }: { items: NonNullable<DashboardSystemNotificationsDto['pendingItems']> }) => {
@@ -134,6 +135,15 @@ const PendingRequests = ({ items }: { items: NonNullable<DashboardSystemNotifica
                 <Chip label={item.moduleLabel} color={meta.color} variant='tonal' size='small' />
                 <Typography variant='caption' color='text.secondary'>
                   {formatSmallDate(item.createdAt)}
+                </Typography>
+                <Typography
+                  component={Link}
+                  href={item.detailUrl}
+                  variant='caption'
+                  color='primary.main'
+                  sx={{ fontFamily: 'monospace', textDecoration: 'underline' }}
+                >
+                  {item.detailUrl}
                 </Typography>
               </div>
               {item.description && (
@@ -319,6 +329,11 @@ const DashboardHome = () => {
     load()
   }, [selectedMonth, canViewAdminDashboard])
 
+  const pendingInvoiceCancelCount = useMemo(
+    () => (systemNotifications?.pendingItems ?? []).filter(item => item.moduleKey === 'InvoiceCancellation').length,
+    [systemNotifications?.pendingItems]
+  )
+
   if (loading) {
     return (
       <Box className='flex items-center justify-center' sx={{ minHeight: 420 }}>
@@ -337,7 +352,20 @@ const DashboardHome = () => {
           <Grid size={{ xs: 12 }}>
             <Card>
               <CardContent className='flex items-center justify-between flex-wrap gap-3'>
-                <Typography variant='h6'>Dashboard tổng quan</Typography>
+                <Box className='flex items-center gap-3 flex-wrap'>
+                  <Typography variant='h6'>Dashboard tổng quan</Typography>
+                  <Button
+                    component={Link}
+                    href='/apps/invoice/cancel-requests'
+                    size='small'
+                    variant={pendingInvoiceCancelCount > 0 ? 'contained' : 'outlined'}
+                    color={pendingInvoiceCancelCount > 0 ? 'error' : 'secondary'}
+                    startIcon={<i className='ri-file-reduce-line' />}
+                  >
+                    Hủy biên lai (/apps/invoice/cancel-requests)
+                    {pendingInvoiceCancelCount > 0 ? ` · ${pendingInvoiceCancelCount} chờ duyệt` : ''}
+                  </Button>
+                </Box>
                 <FormControl size='small' sx={{ minWidth: 230 }}>
                   <InputLabel>Chọn tháng</InputLabel>
                   <Select label='Chọn tháng' value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)}>

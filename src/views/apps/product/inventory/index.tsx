@@ -56,7 +56,8 @@ const transactionTypeLabelMap: Record<string, string> = {
 const referenceTypeLabelMap: Record<string, string> = {
   Manual: 'Nhập kho / điều chỉnh',
   ProductSale: 'Dữ liệu bán hàng',
-  PaymentRecord: 'Dữ liệu bán hàng'
+  PaymentRecord: 'Dữ liệu bán hàng',
+  InvoiceDetail: 'Dữ liệu bán hàng'
 }
 
 type InventoryActionType = 'Import' | 'AdjustmentIncrease' | 'AdjustmentDecrease' | 'DamageWriteOff'

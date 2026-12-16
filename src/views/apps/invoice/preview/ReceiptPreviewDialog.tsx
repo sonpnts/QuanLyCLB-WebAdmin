@@ -15,9 +15,16 @@ import DialogTitle from '@mui/material/DialogTitle'
 import Typography from '@mui/material/Typography'
 
 import { API_ENDPOINTS } from '@/constants/apiEndpoints'
+import invoiceCancellationService from '@/services/invoiceCancellationService'
+import type { InvoiceCancellationReceiptStatusType } from '@/types/apps/invoiceCancellationTypes'
 import type { PaymentRecordType, ReceiptZnsStatusType } from '@/types/apps/paymentTypes'
 import { apiClient } from '@/utils/apiClient'
-import { formatDateTimeVN } from '@/utils/dateTime'
+import RequestCancelInvoiceDialog from '@/views/apps/invoice/shared/RequestCancelInvoiceDialog'
+import {
+  ReceiptZnsRetryButton,
+  ReceiptZnsStatusSection,
+  shouldStopReceiptZnsPolling
+} from '@/views/apps/invoice/shared/ReceiptZnsStatusSection'
 
 import PreviewCard from './PreviewCard'
 
@@ -35,8 +42,11 @@ const ReceiptPreviewDialog = ({ open, receiptNumber, onClose }: ReceiptPreviewDi
   const [znsStatus, setZnsStatus] = useState<ReceiptZnsStatusType | null>(null)
   const [znsLoading, setZnsLoading] = useState(false)
   const [znsRetrying, setZnsRetrying] = useState(false)
+  const [cancelStatus, setCancelStatus] = useState<InvoiceCancellationReceiptStatusType | null>(null)
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
 
   const currentReceiptNumberRef = useRef<string | null>(null)
+
   currentReceiptNumberRef.current = receiptNumber
 
   const fetchReceipt = async (currentReceiptNumber: string) => {
@@ -73,7 +83,7 @@ const ReceiptPreviewDialog = ({ open, receiptNumber, onClose }: ReceiptPreviewDi
 
     try {
       let latestStatus: ReceiptZnsStatusType | null = null
-      const totalAttempts = retryIfMissing ? 10 : 1
+      const totalAttempts = retryIfMissing ? 4 : 1
 
       for (let attempt = 0; attempt < totalAttempts; attempt++) {
         if (currentReceiptNumber !== currentReceiptNumberRef.current) return
@@ -86,7 +96,7 @@ const ReceiptPreviewDialog = ({ open, receiptNumber, onClose }: ReceiptPreviewDi
           latestStatus = response.data.data as ReceiptZnsStatusType
           setZnsStatus(latestStatus)
 
-          if (latestStatus.isSent || !retryIfMissing) {
+          if (shouldStopReceiptZnsPolling(latestStatus) || !retryIfMissing) {
             return
           }
         } else {
@@ -95,11 +105,12 @@ const ReceiptPreviewDialog = ({ open, receiptNumber, onClose }: ReceiptPreviewDi
         }
 
         if (retryIfMissing && attempt < totalAttempts - 1) {
-          await new Promise(resolve => window.setTimeout(resolve, 1500))
+          await new Promise(resolve => window.setTimeout(resolve, 1200))
         }
       }
 
       if (currentReceiptNumber !== currentReceiptNumberRef.current) return
+
       if (!latestStatus) {
         setZnsStatus(null)
       }
@@ -113,15 +124,29 @@ const ReceiptPreviewDialog = ({ open, receiptNumber, onClose }: ReceiptPreviewDi
     }
   }
 
+  const fetchCancelStatus = async (currentReceiptNumber: string) => {
+    if (currentReceiptNumber !== currentReceiptNumberRef.current) return
+
+    const res = await invoiceCancellationService.getByReceiptNumber(currentReceiptNumber)
+
+    if (currentReceiptNumber !== currentReceiptNumberRef.current) return
+
+    setCancelStatus(res.success && res.data ? res.data : null)
+  }
+
   useEffect(() => {
     if (!open || !receiptNumber) {
       setItems([])
       setZnsStatus(null)
-      return
+      setCancelStatus(null)
+      setCancelDialogOpen(false)
+      
+return
     }
 
     void fetchReceipt(receiptNumber)
     void fetchReceiptZnsStatus(receiptNumber, true)
+    void fetchCancelStatus(receiptNumber)
   }, [open, receiptNumber])
 
   const handleRetryZns = async () => {
@@ -135,7 +160,8 @@ const ReceiptPreviewDialog = ({ open, receiptNumber, onClose }: ReceiptPreviewDi
       if (response.data?.isSuccess) {
         await fetchReceiptZnsStatus(receiptNumber, true)
         toast.success(response.data.message || 'Đã gửi lại thông báo Zalo.')
-        return
+        
+return
       }
 
       toast.error(response.data?.message || 'Không thể gửi lại thông báo Zalo.')
@@ -151,30 +177,39 @@ const ReceiptPreviewDialog = ({ open, receiptNumber, onClose }: ReceiptPreviewDi
 
     try {
       setPrinting(true)
+
       const response = await apiClient.get(API_ENDPOINTS.print.receipt(receiptNumber), {
         responseType: 'blob'
       })
 
       if (response.status >= 400 || response.data?.isSuccess === false) {
         const msg = response.data?.message || 'Không thể tải biên lai để in.'
+
         toast.error(msg)
-        return
+        
+return
       }
 
       const contentType = response.headers?.['content-type'] || ''
+
       if (!contentType.includes('application/pdf')) {
         const text = typeof response.data === 'string' ? response.data : await (response.data as Blob).text()
+
         try {
           const parsed = JSON.parse(text)
+
           toast.error(parsed?.message || 'Lỗi server khi tạo PDF.')
         } catch {
           toast.error('Phản hồi không hợp lệ từ server.')
         }
-        return
+
+        
+return
       }
 
       const blob = new Blob([response.data], { type: 'application/pdf' })
       const url = URL.createObjectURL(blob)
+
       window.open(url, '_blank')
 
       setTimeout(() => URL.revokeObjectURL(url), 30000)
@@ -214,44 +249,7 @@ const ReceiptPreviewDialog = ({ open, receiptNumber, onClose }: ReceiptPreviewDi
             <Typography variant='body2' color='text.secondary'>
               Trạng thái Zalo:
             </Typography>
-            {znsLoading ? (
-              <Box display='flex' alignItems='center' gap={1}>
-                <CircularProgress size={16} />
-                <Typography variant='body2'>Đang kiểm tra...</Typography>
-              </Box>
-            ) : !znsStatus?.hasLog ? (
-              <Typography variant='body2'>Chưa có lịch sử gửi Zalo.</Typography>
-            ) : (
-              <Box display='flex' flexDirection='column' gap={1}>
-                <Chip
-                  size='small'
-                  color={znsStatus.isSent ? 'success' : 'error'}
-                  label={znsStatus.isSent ? 'Đã gửi' : 'Gửi thất bại'}
-                />
-                {znsStatus.monthlyStatuses && znsStatus.monthlyStatuses.length > 0 && (
-                  <Box display='flex' flexDirection='column' gap={0.5}>
-                    {znsStatus.monthlyStatuses.map((ms) => (
-                      <Box key={`${ms.forMonth}-${ms.forYear}`} display='flex' alignItems='center' gap={1} flexWrap='wrap'>
-                        <Chip
-                          size='small'
-                          variant='outlined'
-                          color={ms.isSent ? 'success' : ms.hasLog ? 'error' : 'default'}
-                          label={ms.monthLabel}
-                        />
-                        <Typography variant='caption' color={ms.isSent ? 'success.main' : ms.hasLog ? 'error.main' : 'text.secondary'}>
-                          {ms.isSent ? 'Đã gửi' : ms.hasLog ? 'Gửi thất bại' : 'Chưa gửi'}
-                        </Typography>
-                        {ms.sentAt && (
-                          <Typography variant='caption' color='text.secondary'>
-                            {formatDateTimeVN(ms.sentAt)}
-                          </Typography>
-                        )}
-                      </Box>
-                    ))}
-                  </Box>
-                )}
-              </Box>
-            )}
+            <ReceiptZnsStatusSection znsStatus={znsStatus} znsLoading={znsLoading} compact />
           </Box>
 
           <Box sx={{ width: '100%', maxWidth: `${previewMaxWidth}px`, mx: 'auto' }}>
@@ -271,42 +269,73 @@ const ReceiptPreviewDialog = ({ open, receiptNumber, onClose }: ReceiptPreviewDi
             width: '100%',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'flex-end',
+            justifyContent: 'space-between',
             gap: 1.5,
             flexWrap: 'wrap'
           }}
         >
-          {znsStatus?.canRetry ? (
+          <Box display='flex' alignItems='center' gap={1} flexWrap='wrap'>
+            {items.length > 0 && (items.every(x => x.isActive === false) || cancelStatus?.isInvoiceActive === false) ? (
+              <Chip size='small' color='error' label='Biên lai đã bị hủy' />
+            ) : cancelStatus?.hasPendingRequest ? (
+              <Chip size='small' color='warning' label='Đang chờ duyệt hủy biên lai' />
+            ) : null}
+          </Box>
+
+          <Box display='flex' alignItems='center' gap={1.5} flexWrap='wrap'>
+            {items.length > 0 &&
+              !items.every(x => x.isActive === false) &&
+              cancelStatus?.isInvoiceActive !== false &&
+              !cancelStatus?.hasPendingRequest && (
+                <Button
+                  variant='outlined'
+                  color='error'
+                  startIcon={<i className='ri-file-reduce-line' />}
+                  onClick={() => setCancelDialogOpen(true)}
+                  disabled={loading}
+                  sx={{ minHeight: 40 }}
+                >
+                  Yêu cầu hủy biên lai
+                </Button>
+              )}
+            <ReceiptZnsRetryButton
+              znsStatus={znsStatus}
+              znsLoading={znsLoading}
+              znsRetrying={znsRetrying}
+              disabled={loading || items.length === 0 || items.every(x => x.isActive === false) || cancelStatus?.isInvoiceActive === false}
+              onRetry={handleRetryZns}
+            />
             <Button
               variant='contained'
-              color='info'
-              startIcon={znsRetrying ? <CircularProgress size={16} color='inherit' /> : <i className='ri-whatsapp-line' />}
-              onClick={handleRetryZns}
-              disabled={znsRetrying || znsLoading || loading}
+              startIcon={printing ? <CircularProgress size={16} color='inherit' /> : <i className='ri-printer-line' />}
+              onClick={handlePrint}
+              disabled={printing || loading || items.length === 0}
               sx={{ minHeight: 40 }}
             >
-              Gửi lại Zalo
+              {printing ? 'Đang tải...' : 'In biên lai'}
             </Button>
-          ) : null}
-          <Button
-            variant='contained'
-            startIcon={printing ? <CircularProgress size={16} color='inherit' /> : <i className='ri-printer-line' />}
-            onClick={handlePrint}
-            disabled={printing || loading || items.length === 0}
-            sx={{ minHeight: 40 }}
-          >
-            {printing ? 'Đang tải...' : 'In biên lai'}
-          </Button>
-          <Button
-            variant='outlined'
-            startIcon={<i className='ri-close-line' />}
-            onClick={onClose}
-            sx={{ minHeight: 40 }}
-          >
-            Đóng
-          </Button>
+            <Button
+              variant='outlined'
+              startIcon={<i className='ri-close-line' />}
+              onClick={onClose}
+              sx={{ minHeight: 40 }}
+            >
+              Đóng
+            </Button>
+          </Box>
         </Box>
       </DialogActions>
+
+      <RequestCancelInvoiceDialog
+        open={cancelDialogOpen}
+        receiptNumber={receiptNumber}
+        studentName={items[0]?.studentName}
+        amount={items[0]?.invoiceFinalAmount ?? items.reduce((sum, x) => sum + x.amount, 0)}
+        onClose={() => setCancelDialogOpen(false)}
+        onSubmitted={() => {
+          if (receiptNumber) void fetchCancelStatus(receiptNumber)
+        }}
+      />
     </Dialog>
   )
 }
