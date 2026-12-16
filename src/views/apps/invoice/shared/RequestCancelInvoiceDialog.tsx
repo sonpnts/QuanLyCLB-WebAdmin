@@ -50,7 +50,7 @@ const RequestCancelInvoiceDialog = ({
     if (!open || !receiptNumber) {
       setReason('')
       setReceiptStatus(null)
-      
+
 return
     }
 
@@ -76,7 +76,7 @@ return
 
     void loadStatus()
 
-    
+
 return () => {
       active = false
     }
@@ -88,7 +88,7 @@ return () => {
 
     if (!trimmed) {
       toast.error('Vui lòng nhập lý do hủy biên lai.')
-      
+
 return
     }
 
@@ -102,7 +102,7 @@ return
 
       if (!res.success) {
         toast.error(res.message || 'Không thể gửi yêu cầu hủy biên lai.')
-        
+
 return
       }
 
@@ -162,7 +162,7 @@ return
           ) : (
             <>
               <Alert severity='info'>
-                Yêu cầu sẽ được gửi tới quản trị viên để duyệt. Khi được duyệt, biên lai, chi tiết thu, ZNS log, audit log và lượt bán sản phẩm sẽ được chuyển sang trạng thái không hoạt động (active = false) và tự động hoàn tồn kho nếu có sản phẩm.
+                Yêu cầu sẽ được gửi tới quản trị viên để duyệt. Khi được duyệt tự động hoàn tồn kho nếu có sản phẩm. Tin nhắn thông báo XÁC NHẬN ĐÃ ĐÓNG PHÍ SINH HOẠT đã gửi tới phụ huynh/học viên không thể thu hồi.
               </Alert>
               <TextField
                 label='Lý do hủy biên lai'
